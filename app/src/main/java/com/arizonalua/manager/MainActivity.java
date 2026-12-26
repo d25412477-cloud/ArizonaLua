@@ -162,9 +162,49 @@ public class MainActivity extends Activity {
             actions.addView(run, new LinearLayout.LayoutParams(0, -2, 1));
             actions.addView(remove, new LinearLayout.LayoutParams(0, -2, 1));
             row.addView(actions);
+            Button check = button("Проверить совместимость");
+            check.setOnClickListener(v -> analyzeScript(f));
+            row.addView(check);
             list.addView(row);
             View line = new View(this); line.setBackgroundColor(Color.DKGRAY);
             list.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+        }
+    }
+
+    private void analyzeScript(File file) {
+        try {
+            String source = new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            String lower = source.toLowerCase(java.util.Locale.ROOT);
+            ArrayList<String> found = new ArrayList<>();
+            String[] checks = {
+                    "moonloader", "lib.moonloader", "samp.events", "sampfuncs",
+                    "mimgui", "imgui", "ffi", "effil", "lua_thread",
+                    "getworkingdirectory", "sampaddchatmessage", "monet_version"
+            };
+            for (String item : checks) {
+                if (lower.contains(item.toLowerCase(java.util.Locale.ROOT))) found.add(item);
+            }
+            StringBuilder report = new StringBuilder();
+            report.append("Файл: ").append(file.getName()).append("\n\n");
+            if (found.isEmpty()) {
+                report.append("Игровые API MoonLoader/SAMP не обнаружены по известным маркерам. Это не гарантирует совместимость.");
+            } else {
+                report.append("Обнаружены зависимости игрового окружения:\n");
+                for (String item : found) report.append("• ").append(item).append("\n");
+                report.append("\nЭтот файл рассчитан на игровую среду MoonLoader/Arizona, а не на отдельный LuaJ. ");
+                report.append("В ArizonaLua эти API и библиотеки не предоставлены, поэтому скрипт не сможет выполнять игровые функции.");
+            }
+            report.append("\n\nРезультат: ");
+            report.append(found.isEmpty() ? "нужна дополнительная проверка" : "НЕ СОВМЕСТИМ с текущим локальным режимом");
+            new AlertDialog.Builder(this)
+                    .setTitle("Анализ совместимости")
+                    .setMessage(report.toString())
+                    .setPositiveButton("Понятно", null)
+                    .show();
+            addLog("Проверка " + file.getName() + ": " +
+                    (found.isEmpty() ? "игровые API не найдены" : "найдены зависимости: " + found.toString()));
+        } catch (Exception e) {
+            addLog("Ошибка анализа " + file.getName() + ": " + e.toString());
         }
     }
 
