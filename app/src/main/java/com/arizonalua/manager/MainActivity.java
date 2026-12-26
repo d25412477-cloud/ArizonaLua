@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
                 }
             });
             Varargs result = globals.load(source, file.getName()).pcall();
-            if (result.isnil(1)) status.setText("Ошибка Lua: " + result.tojstring(2));
+            if (!result.arg1().toboolean()) status.setText("Ошибка Lua: " + result.arg(2).tojstring());
             else status.setText("Выполнено: " + file.getName());
         } catch (Exception e) {
             status.setText("Ошибка запуска: " + e.getMessage());
