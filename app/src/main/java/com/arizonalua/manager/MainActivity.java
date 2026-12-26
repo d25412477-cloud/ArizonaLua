@@ -14,6 +14,7 @@ import android.graphics.Typeface;
 import android.graphics.Color;
 import org.luaj.vm2.Globals;
 import org.luaj.vm2.LuaValue;
+import org.luaj.vm2.LuaFunction;
 import org.luaj.vm2.Varargs;
 import org.luaj.vm2.lib.jse.JsePlatform;
 import java.io.File;
@@ -144,7 +145,7 @@ public class MainActivity extends Activity {
                     return LuaValue.NONE;
                 }
             });
-            Varargs result = globals.load(source, file.getName()).pcall();
+            Varargs result = ((LuaFunction) globals.load(source, file.getName())).pcall();
             if (!result.arg1().toboolean()) status.setText("Ошибка Lua: " + result.arg(2).tojstring());
             else status.setText("Выполнено: " + file.getName());
         } catch (Exception e) {
