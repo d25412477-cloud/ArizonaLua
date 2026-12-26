@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.arizonalua.manager'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.arizonalua.manager'
+        minSdk 23
+        targetSdk 28
+        versionCode 1
+        versionName '0.1'
+    }
+}
+
+dependencies {
+    implementation 'org.luaj:luaj-jse:3.0.1'
+}
