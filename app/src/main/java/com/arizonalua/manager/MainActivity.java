@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
-import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -14,12 +13,11 @@ import android.graphics.Typeface;
 import android.graphics.Color;
 import org.luaj.vm2.Globals;
 import org.luaj.vm2.LuaValue;
-import org.luaj.vm2.LuaFunction;
-
 import org.luaj.vm2.lib.jse.JsePlatform;
 import java.io.File;
 import java.io.InputStream;
 import java.io.FileOutputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +53,7 @@ public class MainActivity extends Activity {
         TextView title = text("ARIZONA LUA", 24); title.setTypeface(null, Typeface.BOLD);
         root.addView(title);
         root.addView(text("Локальный менеджер Lua-скриптов", 14));
+
         Button add = button("＋ Импортировать .lua");
         add.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -62,13 +61,18 @@ public class MainActivity extends Activity {
             startActivityForResult(i, PICK_LUA);
         });
         root.addView(add);
-        status = text("Выбери Lua-файл для импорта.", 13);
+
+        Button test = button("Проверить Lua-движок");
+        test.setOnClickListener(v -> runSource("print('Lua работает!')", "Встроенный тест"));
+        root.addView(test);
+
+        status = text("Импортируй Lua-файл или проверь работу движка.", 13);
         root.addView(status);
         ScrollView scroll = new ScrollView(this);
         list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        TextView note = text("Важно: приложение отдельно от Arizona Mobile. Оно пока не подключено к игровому клиенту.", 12);
+        TextView note = text("Важно: приложение отдельно от Arizona Mobile. Оно не подключено к игровому клиенту.", 12);
         note.setTextColor(Color.LTGRAY); root.addView(note);
         setContentView(root);
     }
@@ -77,7 +81,9 @@ public class MainActivity extends Activity {
         super.onActivityResult(request, result, data);
         if (request != PICK_LUA || result != RESULT_OK || data == null) return;
         Uri uri = data.getData();
+        if (uri == null) return;
         try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IllegalStateException("Не удалось открыть файл");
             String name = "script_" + System.currentTimeMillis() + ".lua";
             String candidate = uri.getLastPathSegment();
             if (candidate != null && candidate.toLowerCase().endsWith(".lua")) {
@@ -92,7 +98,7 @@ public class MainActivity extends Activity {
             status.setText("Импортирован: " + name);
             refreshList();
         } catch (Exception e) {
-            status.setText("Ошибка импорта: " + e.getMessage());
+            status.setText("Ошибка импорта: " + e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }
 
@@ -130,8 +136,16 @@ public class MainActivity extends Activity {
     private void runScript(File file) {
         try {
             String source = new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+            runSource(source, file.getName());
+        } catch (Exception e) {
+            status.setText("Ошибка чтения: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    private void runSource(String source, String chunkName) {
+        try {
             Globals globals = JsePlatform.standardGlobals();
-            // Remove Java and host access: scripts are isolated from Android and the filesystem.
+            // Keep scripts isolated from Java, filesystem and host-process access.
             globals.set("luajava", LuaValue.NIL);
             globals.set("io", LuaValue.NIL);
             globals.set("os", LuaValue.NIL);
@@ -145,10 +159,12 @@ public class MainActivity extends Activity {
                     return LuaValue.NONE;
                 }
             });
-            globals.load(source, file.getName()).call();
-            status.setText("Выполнено: " + file.getName());
-        } catch (Exception e) {
-            status.setText("Ошибка запуска: " + e.getMessage());
+            globals.load(new StringReader(source), chunkName).call();
+            status.setText("Выполнено: " + chunkName);
+        } catch (Throwable e) {
+            String message = e.getMessage();
+            status.setText("Ошибка Lua: " + e.getClass().getSimpleName() +
+                    (message == null ? "" : ": " + message));
         }
     }
 }
